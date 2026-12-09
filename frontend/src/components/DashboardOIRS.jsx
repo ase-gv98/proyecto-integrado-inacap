@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Modal } from 'bootstrap'
 import axios from 'axios'
 import API_URL from '../services/apiConfig'
 
@@ -81,6 +83,21 @@ function DashboardOIRS({ usuario, onLogout }) {
 
     loadDepartamentos()
   }, [])
+  
+    useEffect(() => {
+    if (!solicitudGestion) return
+
+    const modalElement = document.getElementById('gestionSolicitudModal')
+    if (!modalElement) return
+
+    const handleHidden = () => setSolicitudGestion(null)
+    modalElement.addEventListener('hidden.bs.modal', handleHidden)
+    Modal.getOrCreateInstance(modalElement).show()
+
+    return () => {
+      modalElement.removeEventListener('hidden.bs.modal', handleHidden)
+    }
+  }, [solicitudGestion])
 
   const abrirGestion = (solicitud) => {
     setSolicitudGestion(solicitud)
@@ -123,8 +140,7 @@ function DashboardOIRS({ usuario, onLogout }) {
       )
 
       const modalElement = document.getElementById('gestionSolicitudModal')
-      const modal = window.bootstrap?.Modal.getInstance(modalElement)
-      modal?.hide()
+      Modal.getInstance(modalElement)?.hide()
     } catch (requestError) {
       setManagementError(
         requestError.response?.data?.detail ||
@@ -213,8 +229,6 @@ function DashboardOIRS({ usuario, onLogout }) {
                             <button
                               type="button"
                               className="btn btn-sm manage-request-btn"
-                              data-bs-toggle="modal"
-                              data-bs-target="#gestionSolicitudModal"
                               onClick={() => abrirGestion(solicitud)}
                             >
                               Ver / Gestionar
@@ -238,7 +252,7 @@ function DashboardOIRS({ usuario, onLogout }) {
         </div>
       </div>
 
-      {solicitudGestion && (
+      {solicitudGestion && createPortal(
         <div
           className="modal fade"
           id="gestionSolicitudModal"
@@ -363,7 +377,8 @@ function DashboardOIRS({ usuario, onLogout }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   )
