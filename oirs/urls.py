@@ -1,3 +1,4 @@
+from .dashboard.views import DashboardView
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import (
@@ -43,6 +44,8 @@ router.register(
 )
 
 urlpatterns = [
+    path("dashboard/", DashboardView.as_view()),
+    path("encuestas-atencion/", include("oirs.encuestas.urls")),
     path("", include(router.urls)),
     path("token/", OIRSTokenView.as_view(), name="token_obtain_pair"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),

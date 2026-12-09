@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { cargarEstablecimientos, registrarEncuesta } from '../services/encuestaService'
 
 const niveles = [
   { value: 1, label: 'Muy malo', clase: 'nivel-1', path: 'M20 46 Q32 29 44 46' },
@@ -15,20 +16,7 @@ const preguntas = [
   { id: 'satisfaccionGeneral', title: '¿Cómo evalúas tu satisfacción general?' },
 ]
 
-const establecimientos = [
-  'CESFAM Padre Las Casas',
-  'CESFAM Las Colinas',
-  'CESFAM Pulmahue',
-  'CESFAM Conunhuenu',
-  'Posta Codopille',
-  'Posta Laurel Huacho',
-  'Posta Metrenco',
-  'Posta San Ramón',
-  'Posta Roble Huacho',
-  'Posta Truf Truf',
-  'Centro Comunitario de Rehabilitación',
-  'Programa de Atención Domiciliaria',
-]
+
 
 function Cara({ path }) {
   return (
@@ -47,6 +35,11 @@ function EncuestaSatisfaccion() {
   const [comentarios, setComentarios] = useState('')
   const [error, setError] = useState('')
   const [confirmada, setConfirmada] = useState(false)
+  const [establecimientos, setEstablecimientos] = useState([])
+  const [enviando, setEnviando] = useState(false)
+  useEffect(() => {
+    cargarEstablecimientos().then(setEstablecimientos).catch(() => setError('No fue posible cargar los establecimientos. Recarga la página.'))
+  }, [])
 
   const limpiar = () => {
     setEstablecimiento('')
@@ -55,8 +48,9 @@ function EncuestaSatisfaccion() {
     setError('')
   }
 
-  const enviar = (event) => {
+  const enviar = async (event) => {
     event.preventDefault()
+    if (enviando) return
     if (!establecimiento) {
       setError('Debes seleccionar un establecimiento de salud.')
       return
@@ -74,25 +68,21 @@ function EncuestaSatisfaccion() {
       return
     }
 
-    const registro = {
-      establecimiento,
-      trato: respuestas.trato,
-      tiempoEspera: respuestas.tiempoEspera,
-      claridad: respuestas.claridad,
-      satisfaccionGeneral: respuestas.satisfaccionGeneral,
-      comentarios: comentarios.trim(),
-      fechaRegistro: new Date().toISOString(),
-    }
-
+    setEnviando(true)
     try {
-      const contenido = localStorage.getItem('plc_encuestas_demo_v1')
-      const encuestas = contenido ? JSON.parse(contenido) : []
-      if (!Array.isArray(encuestas)) throw new Error('Formato inválido')
-      encuestas.push(registro)
-      localStorage.setItem('plc_encuestas_demo_v1', JSON.stringify(encuestas))
+      await registrarEncuesta({
+        id_departamento: Number(establecimiento),
+        trato_recibido: respuestas.trato,
+        tiempo_espera: respuestas.tiempoEspera,
+        claridad_informacion: respuestas.claridad,
+        satisfaccion_general: respuestas.satisfaccionGeneral,
+        comentarios: comentarios.trim(),
+      })
     } catch {
-      setError('No fue posible guardar la encuesta. Los registros anteriores no se han modificado.')
+      setError('No fue posible registrar la encuesta. Revisa los datos o intenta nuevamente.')
       return
+    } finally {
+      setEnviando(false)
     }
 
     setError('')
@@ -139,7 +129,7 @@ function EncuestaSatisfaccion() {
                   <label htmlFor="encuesta-establecimiento">Establecimiento de salud <span className="encuesta-obligatorio">*</span></label>
                   <select id="encuesta-establecimiento" name="establecimiento" value={establecimiento} onChange={(event) => setEstablecimiento(event.target.value)} required>
                     <option value="">Seleccionar establecimiento</option>
-                    {establecimientos.map((nombre) => <option value={nombre} key={nombre}>{nombre}</option>)}
+                    {establecimientos.map(({ id_departamento, nombre_depto }) => <option value={id_departamento} key={id_departamento}>{nombre_depto}</option>)}
                   </select>
                 </div>
               </div>
@@ -172,7 +162,7 @@ function EncuestaSatisfaccion() {
 
               {error && <div className="encuesta-error" role="alert">{error}</div>}
               <div className="encuesta-acciones">
-                <button type="submit" className="encuesta-boton">Enviar encuesta</button>
+                <button type="submit" disabled={enviando || !establecimientos.length} className="encuesta-boton">{enviando ? "Enviando..." : "Enviar encuesta"}</button>
                 <button type="button" className="encuesta-boton secundario" onClick={limpiar}>Limpiar formulario</button>
               </div>
             </form>
@@ -192,7 +182,7 @@ function EncuestaSatisfaccion() {
                 <li>Satisfacción general</li>
               </ul>
             </div>
-            <div className="encuesta-aviso"><strong>Prototipo académico</strong>Los datos se almacenan únicamente en el navegador mediante localStorage.</div>
+            <div className="encuesta-aviso"><strong>Protección de datos</strong>No incluyas nombres ni otros datos personales en tus comentarios.</div>
           </aside>
         </div>
       </section>
