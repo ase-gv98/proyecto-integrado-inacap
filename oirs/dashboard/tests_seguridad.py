@@ -32,14 +32,17 @@ class SeguridadTests(APITestCase):
         self.perfil.save()
         self.client.force_authenticate(self.user)
 
-    def test_cp86_administrador_solo_lectura(self):
+    def test_cp86_administrador_gestion_controlada(self):
         self.activar("ADMINISTRADOR")
         self.assertEqual(self.client.patch(self.ruta, {}, format="json").status_code, 403)
         self.assertEqual(self.client.delete(self.ruta).status_code, 403)
         self.assertEqual(self.client.post(
             f"/api/dashboard/municipal/gestionar/{self.solicitud.pk}/",
-            {}, format="json"
-        ).status_code, 403)
+            {"departamento": self.b.pk, "estado": "Derivado"}, format="json"
+        ).status_code, 200)
+        self.solicitud.refresh_from_db()
+        self.assertEqual(self.solicitud.id_departamento_id, self.b.pk)
+        self.assertEqual(self.client.post(f"/api/dashboard/municipal/gestionar/{self.solicitud.pk}/", {"departamento": self.b.pk, "estado": "Cerrado"}, format="json").status_code, 400)
 
     def test_cp87_direccion_solo_lectura(self):
         self.activar("DIRECCION")
@@ -53,13 +56,12 @@ class SeguridadTests(APITestCase):
             {}, format="json"
         ).status_code, 403)
 
-    def test_cp88_privacidad_administrador(self):
+    def test_cp88_detalle_operativo_administrador(self):
         self.activar("ADMINISTRADOR")
         respuesta = self.client.get(self.ruta)
         self.assertEqual(respuesta.status_code, 200)
-        for campo in ("correo", "telefono", "descripcion",
-                      "nombre_solicitante", "rut_solicitante"):
-            self.assertNotIn(campo, respuesta.data)
+        self.assertEqual(respuesta.data["correo"], "privado@example.com")
+        self.assertEqual(respuesta.data["descripcion"], "Informacion privada")
 
     def test_cp89_privacidad_dashboard_direccion(self):
         self.activar("DIRECCION")

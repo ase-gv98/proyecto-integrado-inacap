@@ -194,7 +194,7 @@ class SolicitudViewSet(viewsets.ModelViewSet):
     permission_classes = [PermisoOIRS]
 
     def get_serializer_class(self):
-        if PermisoOIRS()._get_role(self.request.user) in {"ADMINISTRADOR", "DIRECCION"}:
+        if PermisoOIRS()._get_role(self.request.user) in {"DIRECCION"}:
             from .serializers import SolicitudResumenSerializer
             return SolicitudResumenSerializer
         return super().get_serializer_class()

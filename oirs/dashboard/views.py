@@ -87,7 +87,7 @@ class DashboardView(APIView):
             datos['oirs']['requerimientos'] = list(solicitudes.order_by('-fecha_ingreso').values('id_solicitud', 'folio', 'tipo_solicitud', 'estado', 'plazo_respuesta', 'fecha_ingreso', 'id_departamento__nombre_depto')[:100])
             datos['satisfaccion']['evolucion'] = [dict(mes=r['mes'].strftime('%Y-%m'), porcentaje=porcentaje(r['buenas'], r['total'])) for r in encuestas.annotate(mes=TruncMonth('fecha_registro', tzinfo=CHILE)).values('mes').annotate(total=Count('pk'), buenas=Count('pk', filter=Q(satisfaccion_general__gte=4))).order_by('mes')]
         if rol in GLOBAL | LOCAL:
-            if rol != 'ADMINISTRADOR':
+            if rol in GLOBAL | LOCAL:
                 datos['oirs']['requerimientos'] = list(solicitudes.order_by('-fecha_ingreso').values('id_solicitud','folio','tipo_solicitud','estado','plazo_respuesta','fecha_ingreso','id_departamento__nombre_depto'))
             datos['oirs']['hoy'] = hoy.isoformat()
             datos['satisfaccion']['por_establecimiento'] = [dict(nombre=r['id_departamento__nombre_depto'], total=r['total'], porcentaje=porcentaje(r['buenas'],r['total'])) for r in encuestas.order_by().values('id_departamento__nombre_depto').annotate(total=Count('pk'), buenas=Count('pk',filter=Q(satisfaccion_general__gte=4))).order_by('id_departamento__nombre_depto')]
@@ -130,7 +130,8 @@ class GestionMunicipalView(APIView):
     def post(self, request, pk):
         from django.db import transaction
         from django.shortcuts import get_object_or_404
-        if Usuario.objects.filter(email__iexact=request.user.username, rol='OIRS_MUNICIPAL').count() != 1:
+        perfiles = list(Usuario.objects.filter(email__iexact=request.user.username)[:2])
+        if len(perfiles) != 1 or perfiles[0].rol not in GLOBAL:
             raise PermissionDenied()
         estado = request.data.get('estado')
         if estado not in EstadoSolicitud.NombreEstado.values:
