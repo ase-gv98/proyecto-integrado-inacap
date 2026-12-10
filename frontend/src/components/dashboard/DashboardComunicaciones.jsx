@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import API_URL from '../../services/apiConfig'
-import { Icon, Card, Panel, Bars, Columns } from './DashboardAdministrador'
+import { Icon, Card, Panel, Columns } from './DashboardAdministrador'
 import useDashboard from './useDashboard'
 import './administrador.css'
 
@@ -29,7 +29,7 @@ export default function DashboardComunicaciones({ usuario, onLogout }) {
     return ()=>controller.abort()
   }, [autorizado, periodo])
   const links = [['Gestión de contenidos','settings',''],['Nueva publicación','clipboard','post-new.php'],['Biblioteca multimedia','building','upload.php']]
-  const rows = [['Publicadas',metricas?.publicadas,'green'],['Borradores',metricas?.borradores,'amber'],['Programadas',metricas?.programadas,'blue']]
+  const publicadasMes = metricas?.estado === 'conectado' ? metricas.evolucion?.at(-1)?.total : undefined
   return <div className="ad-shell">
     <header className="ad-header"><Icon name="building"/><div><b>Departamento de Salud Municipal</b><small>Padre Las Casas | Gestión de contenidos</small></div><Icon name="user"/></header>
     <nav className="ad-nav"><div><span>Comunicaciones</span><button onClick={onLogout}>Cerrar sesión</button></div><div role="tablist">{['Resumen','Contenidos'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'selected':''} onClick={()=>setTab(t)}>{t}</button>)}</div></nav>
@@ -39,8 +39,8 @@ export default function DashboardComunicaciones({ usuario, onLogout }) {
       <p className="ad-muted">Los accesos abren WordPress en otra pestaña. Utiliza HTTPS antes de ingresar credenciales.</p>
       <div className="ad-filters"><label>Período<select value={periodo} onChange={e=>setPeriodo(e.target.value)}><option value="all">Todos los períodos</option><option value="month">Este mes</option><option value="year">Este año</option></select></label></div>
       <p role="status" className="ad-muted">{!metricas?'Consultando WordPress…':metricas.estado==='conectado'?'Conexión con WordPress disponible':metricas.estado==='no_configurado'?'Conexión con WordPress pendiente de configuración':'Sin conexión con WordPress'}</p>
-      {tab==='Resumen'&&<><h2>Indicadores de contenidos</h2><div className="ad-grid two"><Card title="Total (publicadas, borradores y programadas)" value={metricas?.total} icon="clipboard"/>{rows.map(([title,value,color])=><Card key={title} {...{title,value,color}} icon="clipboard"/>)}</div>
-      <Panel title="Evolución mensual de publicaciones (últimos seis meses)"><Columns rows={metricas?.evolucion || []}/></Panel><Panel title="Distribución por estado"><Bars rows={rows.filter(r=>r[1]!=null).map(([label,total])=>({label,total}))}/>{metricas?.borradores==null&&<p className="ad-muted">Los estados privados requieren conexión autenticada mediante HTTPS.</p>}</Panel></>}
+      {tab==='Resumen'&&<><h2>Indicadores de contenidos</h2><div className="ad-grid two"><Card title="Publicaciones publicadas (período seleccionado)" value={metricas?.publicadas} color="green" icon="clipboard"/><Card title="Publicaciones este mes" value={publicadasMes} color="blue" icon="clipboard"/></div>
+      <Panel title="Evolución mensual de publicaciones (últimos seis meses)"><Columns rows={metricas?.evolucion || []}/></Panel></>}
       <Panel title="Publicaciones recientes"><div className="ad-table"><table><thead><tr>{['Título','Fecha','Estado','Acción'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{(metricas?.recientes||[]).map(p=><tr key={p.id}><td>{p.titulo}</td><td>{p.fecha?.slice(0,10)}</td><td>{labels[p.estado]||p.estado}</td><td>{admin&&<a href={`${admin}post.php?post=${encodeURIComponent(p.id)}&action=edit`} target="_blank" rel="noopener noreferrer">Editar en WordPress</a>}</td></tr>)}</tbody></table></div>{!metricas?.recientes?.length&&<p className="ad-muted">{metricas?.estado==='conectado'?'No hay publicaciones para mostrar.':'Sin datos disponibles.'}</p>}</Panel>
       </>}
     </main><footer className="ad-footer">Departamento de Salud Municipal · Padre Las Casas</footer>
