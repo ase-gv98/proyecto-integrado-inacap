@@ -10,12 +10,18 @@ const tiposSolicitud = [
 ]
 
 const establecimientos = [
-  'CESFAM Barroso',
+  'CESFAM Padre Las Casas',
+  'CESFAM Las Colinas',
   'CESFAM Pulmahue',
-  'CESFAM La Colina',
   'CESFAM Conunhueno',
-  'Centro de Salud Familiar Labranza',
-  'Posta Rural',
+  'Posta Codopille',
+  'Posta Laurel Huacho',
+  'Posta Metrenco',
+  'Posta San Ramón',
+  'Posta Roble Huacho',
+  'Posta Truf Truf',
+  'Centro Comunitario de Rehabilitación',
+  'Programa de Atención Domiciliaria',
 ]
 
 const initialForm = {

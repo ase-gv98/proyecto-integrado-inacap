@@ -2,10 +2,10 @@ import logging
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from rest_framework.views import APIView
-from django.db.models import Q
+from django.http import Http404
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -53,10 +53,12 @@ class OIRSTokenView(APIView):
 
         profile = None
         try:
-            # Busca en tu modelo Usuario por email o por nombre si coincide
-            profile = Usuario.objects.select_related("id_departamento").get(Q(email__iexact=identificador) | Q(nombre__iexact=identificador)
-            )
-        except Usuario.DoesNotExist:
+            perfiles = Usuario.objects.select_related("id_departamento")
+            try:
+                profile = perfiles.get(email__iexact=identificador)
+            except Usuario.DoesNotExist:
+                profile = perfiles.get(nombre__iexact=identificador)
+        except (Usuario.DoesNotExist, Usuario.MultipleObjectsReturned):
             return Response(
                 {"detail": "Credenciales inválidas o usuario no registrado en OIRS."},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -119,19 +121,22 @@ class PublicSolicitudViewSet(viewsets.GenericViewSet):
             nombre = data.pop("nombre")
             rut = data.pop("rut")
 
-            departamento, _ = Departamento.objects.get_or_create(
-                nombre_depto=establecimiento,
-            )
-            solicitud = serializer.save(
-                id_departamento=departamento,
-                nombre_solicitante=nombre,
-                rut_solicitante=rut,
-            )
-
-            EstadoSolicitud.objects.create(
-                nombre_estado=EstadoSolicitud.NombreEstado.INGRESADO,
-                id_solicitud=solicitud,
-            )
+            if establecimiento.strip().casefold() == "cesfam conunhuenu":
+                establecimiento = "CESFAM Conunhueno"
+            try:
+                departamento = Departamento.objects.get(nombre_depto__iexact=establecimiento.strip())
+            except (Departamento.DoesNotExist, Departamento.MultipleObjectsReturned):
+                raise ValidationError({"establecimiento": "Seleccione un establecimiento válido."})
+            with transaction.atomic():
+                solicitud = serializer.save(
+                    id_departamento=departamento,
+                    nombre_solicitante=nombre,
+                    rut_solicitante=rut,
+                )
+                EstadoSolicitud.objects.create(
+                    nombre_estado=EstadoSolicitud.NombreEstado.INGRESADO,
+                    id_solicitud=solicitud,
+                )
             return Response(
                 self.get_serializer(solicitud).data,
                 status=status.HTTP_201_CREATED,
@@ -173,7 +178,7 @@ class PublicSolicitudViewSet(viewsets.GenericViewSet):
                     else solicitud.fecha_ingreso
                 ),
             })
-        except ValidationError:
+        except (ValidationError, Http404):
             raise
         except Exception as exc:
             logger.exception("Error al consultar el estado del folio %s", folio)
@@ -187,6 +192,12 @@ class SolicitudViewSet(viewsets.ModelViewSet):
     queryset = Solicitud.objects.all()
     serializer_class = SolicitudSerializer
     permission_classes = [PermisoOIRS]
+
+    def get_serializer_class(self):
+        if PermisoOIRS()._get_role(self.request.user) in {"ADMINISTRADOR", "DIRECCION"}:
+            from .serializers import SolicitudResumenSerializer
+            return SolicitudResumenSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -249,6 +260,12 @@ class EstadoSolicitudViewSet(viewsets.ModelViewSet):
 
 
 class EncuestaSatisfaccionViewSet(viewsets.ModelViewSet):
+    def get_serializer_class(self):
+        if PermisoOIRS()._get_role(self.request.user) in {"ADMINISTRADOR", "DIRECCION"}:
+            from .serializers import EncuestaResumenSerializer
+            return EncuestaResumenSerializer
+        return super().get_serializer_class()
+
     queryset = EncuestaSatisfaccion.objects.select_related("id_solicitud")
     serializer_class = EncuestaSatisfaccionSerializer
     permission_classes = [PermisoOIRS]
