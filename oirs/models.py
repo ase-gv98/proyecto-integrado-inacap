@@ -342,3 +342,19 @@ class EncuestaSatisfaccion(models.Model):
 
     def __str__(self):
         return f"Encuesta {self.id_encuesta} - Solicitud {self.id_solicitud.folio}"
+
+class EncuestaAtencion(models.Model):
+    id_encuesta = models.AutoField(primary_key=True)
+    id_departamento = models.ForeignKey(Departamento, on_delete=models.PROTECT, related_name='encuestas_atencion')
+    trato_recibido = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    tiempo_espera = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    claridad_informacion = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    satisfaccion_general = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    comentarios = models.TextField(blank=True, max_length=1000)
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(**{f'{campo}__gte': 1, f'{campo}__lte': 5}), name=f'atencion_{campo}_1_5')
+            for campo in ('trato_recibido', 'tiempo_espera', 'claridad_informacion', 'satisfaccion_general')
+        ]

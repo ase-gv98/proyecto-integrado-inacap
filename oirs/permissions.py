@@ -5,6 +5,10 @@ class PermisoOIRS(BasePermission):
     SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
     def _get_role(self, user):
+        from .models import Usuario
+        if getattr(user, "username", None):
+            perfiles = list(Usuario.objects.filter(email__iexact=user.username)[:2])
+            return perfiles[0].rol if len(perfiles) == 1 else None
         if hasattr(user, "rol"):
             return getattr(user, "rol", None)
 
@@ -18,6 +22,10 @@ class PermisoOIRS(BasePermission):
         return None
 
     def _get_department_id(self, user):
+        from .models import Usuario
+        if getattr(user, "username", None):
+            perfiles = list(Usuario.objects.filter(email__iexact=user.username)[:2])
+            return perfiles[0].id_departamento_id if len(perfiles) == 1 else None
         department_id = getattr(user, "id_departamento_id", None)
         if department_id is not None:
             return department_id
@@ -66,8 +74,17 @@ class PermisoOIRS(BasePermission):
         }:
             return False
 
+        if role == "COMUNICACIONES":
+            return False
+
+        if request.method not in self.SAFE_METHODS:
+            return False
+
+        if role == "OIRS_ESTABLECIMIENTO":
+            return request.method in self.SAFE_METHODS and self._get_department_id(request.user) is not None
+
         if role == "DIRECCION":
-            return request.method in self.SAFE_METHODS
+            return request.method in self.SAFE_METHODS and self._get_department_id(request.user) is not None
 
         return True
 
@@ -94,6 +111,6 @@ class PermisoOIRS(BasePermission):
             )
 
         if role == "COMUNICACIONES":
-            return request.method in self.SAFE_METHODS
+            return False
 
         return False

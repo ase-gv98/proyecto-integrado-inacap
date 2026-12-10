@@ -72,6 +72,17 @@ class SolicitudSerializer(serializers.ModelSerializer):
         return value
 
 
+class SolicitudResumenSerializer(serializers.ModelSerializer):
+    estado_actual = serializers.SerializerMethodField()
+    estados = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+
+    def get_estado_actual(self, obj):
+        return SolicitudSerializer().get_estado_actual(obj)
+    class Meta(SolicitudSerializer.Meta):
+        fields = ["id_solicitud", "folio", "tipo_solicitud", "fecha_ingreso", "plazo_respuesta", "id_departamento", "estados", "estado_actual"]
+        read_only_fields = fields
+
+
 class PublicSolicitudSerializer(serializers.ModelSerializer):
     establecimiento = serializers.CharField(write_only=True)
     nombre = serializers.CharField(write_only=True, max_length=150)
@@ -136,3 +147,8 @@ class EncuestaSatisfaccionSerializer(serializers.ModelSerializer):
             "id_solicitud",
         ]
         read_only_fields = ["id_encuesta"]
+
+class EncuestaResumenSerializer(EncuestaSatisfaccionSerializer):
+    class Meta(EncuestaSatisfaccionSerializer.Meta):
+        fields = ["id_encuesta", "calificacion", "id_solicitud"]
+        read_only_fields = fields

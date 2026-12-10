@@ -752,3 +752,5 @@ y su futura adecuación a un entorno institucional.
 **Responsable de la documentación:** Constanza Gajardo S.
 
 **Fecha de verificación:** 28 de noviembre de 2026.
+### Dashboard Comunicaciones
+Configurar `VITE_WP_ADMIN_URL` en frontend/.env.local (desarrollo) o .env.production (AWS), por ejemplo `http://52.20.213.230/cms/wp-admin/` (IP histórica, actualizar). Configurar `WP_BASE_URL` en el entorno del proceso Django, por ejemplo `http://52.20.213.230/cms`. Para métricas privadas configurar HTTPS y `WP_API_USER` / `WP_API_PASSWORD` (contraseña de aplicación de WordPress, nunca en Vite ni Git). Reiniciar Django y recompilar Vite tras cambios. La API usa `?rest_route=/wp/v2/posts`. El total corresponde a los tres estados mostrados, no a páginas ni papelera. Sin conexión no se muestran cifras inventadas.
